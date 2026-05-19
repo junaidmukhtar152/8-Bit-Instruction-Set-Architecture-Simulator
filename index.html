@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="8-Bit ISA Simulator — Interactive CPU simulation with Fetch-Decode-Execute cycle, ALU operations, registers, flags, and memory management.">
+    <title>8-Bit ISA Simulator — CPU Visualization &amp; Debugger</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- ═══════════ HEADER ═══════════ -->
+    <header id="app-header">
+        <div class="header-left">
+            <div class="logo-icon">
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <rect x="2" y="2" width="24" height="24" rx="4" stroke="url(#logoGrad)" stroke-width="2"/>
+                    <rect x="7" y="7" width="6" height="6" rx="1" fill="url(#logoGrad)"/>
+                    <rect x="15" y="7" width="6" height="6" rx="1" fill="url(#logoGrad)" opacity="0.7"/>
+                    <rect x="7" y="15" width="6" height="6" rx="1" fill="url(#logoGrad)" opacity="0.7"/>
+                    <rect x="15" y="15" width="6" height="6" rx="1" fill="url(#logoGrad)" opacity="0.5"/>
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
+                            <stop stop-color="var(--accent-1)"/>
+                            <stop offset="1" stop-color="var(--accent-2)"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <h1>8-Bit ISA Simulator</h1>
+            <span class="version-badge">v1.0</span>
+        </div>
+        <div class="header-center">
+            <div class="cycle-indicator" id="cycleIndicator">
+                <div class="cycle-step" id="cycleFetch" data-label="FETCH">
+                    <div class="cycle-dot"></div>
+                    <span>Fetch</span>
+                </div>
+                <div class="cycle-arrow">→</div>
+                <div class="cycle-step" id="cycleDecode" data-label="DECODE">
+                    <div class="cycle-dot"></div>
+                    <span>Decode</span>
+                </div>
+                <div class="cycle-arrow">→</div>
+                <div class="cycle-step" id="cycleExecute" data-label="EXECUTE">
+                    <div class="cycle-dot"></div>
+                    <span>Execute</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="clock-display" id="clockDisplay">
+                <span class="clock-label">CLK</span>
+                <span class="clock-value" id="clockCount">0</span>
+            </div>
+            <button class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
+                <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                </svg>
+                <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ═══════════ MAIN LAYOUT ═══════════ -->
+    <main id="app-main">
+        <!-- ──── LEFT PANEL: CODE EDITOR ──── -->
+        <section class="panel panel-editor" id="panelEditor">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    Assembly Editor
+                </div>
+                <div class="panel-actions">
+                    <button class="btn-icon" id="btnLoadSample" title="Load sample program" aria-label="Load sample program">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    </button>
+                    <button class="btn-icon" id="btnClearEditor" title="Clear editor" aria-label="Clear editor">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="editor-container" id="editorContainer">
+                <div class="line-numbers" id="lineNumbers"></div>
+                <textarea id="codeEditor" spellcheck="false" placeholder="; Enter your 8-bit assembly code here...
+; Example:
+;   MOV A, 05h
+;   MOV B, 03h
+;   ADD A, B
+;   HLT"></textarea>
+            </div>
+            <div class="editor-footer">
+                <div class="editor-info">
+                    <span id="editorLineCount">Lines: 0</span>
+                    <span id="editorStatus">Ready</span>
+                </div>
+                <button class="btn btn-primary" id="btnAssemble">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    Assemble
+                </button>
+            </div>
+        </section>
+
+        <!-- ──── CENTER PANEL: CPU + CONTROLS ──── -->
+        <section class="panel panel-cpu" id="panelCPU">
+            <!-- Control Bar -->
+            <div class="control-bar" id="controlBar">
+                <button class="btn btn-run" id="btnRun" title="Run program">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    Run
+                </button>
+                <button class="btn btn-step" id="btnStep" title="Step (one instruction)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 15 12 5 21 5 3" fill="currentColor"/><line x1="19" y1="3" x2="19" y2="21"/></svg>
+                    Step
+                </button>
+                <button class="btn btn-pause" id="btnPause" title="Pause execution" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                    Pause
+                </button>
+                <button class="btn btn-reset" id="btnReset" title="Reset CPU">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                    Reset
+                </button>
+                <div class="speed-control">
+                    <label for="speedSlider">Speed</label>
+                    <input type="range" id="speedSlider" min="1" max="10" value="5">
+                    <span id="speedValue">5</span>
+                </div>
+            </div>
+
+            <!-- CPU Visualization -->
+            <div class="cpu-visualization" id="cpuVisualization">
+                <div class="cpu-chip">
+                    <div class="chip-label">CPU — 8-Bit Processor</div>
+                    
+                    <!-- Registers Section -->
+                    <div class="registers-grid">
+                        <div class="register-group">
+                            <h3>General Purpose Registers</h3>
+                            <div class="registers-row">
+                                <div class="register" id="regA">
+                                    <span class="reg-name">A</span>
+                                    <span class="reg-value" id="regAVal">00</span>
+                                    <span class="reg-binary" id="regABin">00000000</span>
+                                </div>
+                                <div class="register" id="regB">
+                                    <span class="reg-name">B</span>
+                                    <span class="reg-value" id="regBVal">00</span>
+                                    <span class="reg-binary" id="regBBin">00000000</span>
+                                </div>
+                                <div class="register" id="regC">
+                                    <span class="reg-name">C</span>
+                                    <span class="reg-value" id="regCVal">00</span>
+                                    <span class="reg-binary" id="regCBin">00000000</span>
+                                </div>
+                                <div class="register" id="regD">
+                                    <span class="reg-name">D</span>
+                                    <span class="reg-value" id="regDVal">00</span>
+                                    <span class="reg-binary" id="regDBin">00000000</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="register-group">
+                            <h3>Special Registers</h3>
+                            <div class="registers-row">
+                                <div class="register register-special" id="regPC">
+                                    <span class="reg-name">PC</span>
+                                    <span class="reg-value" id="regPCVal">00</span>
+                                    <span class="reg-label">Program Counter</span>
+                                </div>
+                                <div class="register register-special" id="regSP">
+                                    <span class="reg-name">SP</span>
+                                    <span class="reg-value" id="regSPVal">FF</span>
+                                    <span class="reg-label">Stack Pointer</span>
+                                </div>
+                                <div class="register register-special" id="regIR">
+                                    <span class="reg-name">IR</span>
+                                    <span class="reg-value" id="regIRVal">00</span>
+                                    <span class="reg-label">Instruction Reg</span>
+                                </div>
+                                <div class="register register-special" id="regMAR">
+                                    <span class="reg-name">MAR</span>
+                                    <span class="reg-value" id="regMARVal">00</span>
+                                    <span class="reg-label">Mem Addr Reg</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ALU Section -->
+                    <div class="alu-section">
+                        <div class="alu-box" id="aluBox">
+                            <div class="alu-title">ALU</div>
+                            <div class="alu-operation" id="aluOperation">—</div>
+                            <div class="alu-inputs">
+                                <div class="alu-input">
+                                    <span class="alu-input-label">IN1</span>
+                                    <span class="alu-input-value" id="aluIn1">00</span>
+                                </div>
+                                <div class="alu-input">
+                                    <span class="alu-input-label">IN2</span>
+                                    <span class="alu-input-value" id="aluIn2">00</span>
+                                </div>
+                            </div>
+                            <div class="alu-output">
+                                <span class="alu-output-label">OUT</span>
+                                <span class="alu-output-value" id="aluOut">00</span>
+                            </div>
+                        </div>
+
+                        <!-- Flags -->
+                        <div class="flags-panel">
+                            <h3>Status Flags</h3>
+                            <div class="flags-grid">
+                                <div class="flag" id="flagZ">
+                                    <span class="flag-name">Z</span>
+                                    <span class="flag-label">Zero</span>
+                                    <div class="flag-led"></div>
+                                </div>
+                                <div class="flag" id="flagC">
+                                    <span class="flag-name">C</span>
+                                    <span class="flag-label">Carry</span>
+                                    <div class="flag-led"></div>
+                                </div>
+                                <div class="flag" id="flagS">
+                                    <span class="flag-name">S</span>
+                                    <span class="flag-label">Sign</span>
+                                    <div class="flag-led"></div>
+                                </div>
+                                <div class="flag" id="flagO">
+                                    <span class="flag-name">O</span>
+                                    <span class="flag-label">Overflow</span>
+                                    <div class="flag-led"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data/Address Bus Visualization -->
+                    <div class="bus-section">
+                        <div class="bus data-bus">
+                            <span class="bus-label">Data Bus</span>
+                            <div class="bus-lines">
+                                <span class="bus-bit" id="dbus7">0</span>
+                                <span class="bus-bit" id="dbus6">0</span>
+                                <span class="bus-bit" id="dbus5">0</span>
+                                <span class="bus-bit" id="dbus4">0</span>
+                                <span class="bus-bit" id="dbus3">0</span>
+                                <span class="bus-bit" id="dbus2">0</span>
+                                <span class="bus-bit" id="dbus1">0</span>
+                                <span class="bus-bit" id="dbus0">0</span>
+                            </div>
+                            <span class="bus-hex" id="dbusHex">0x00</span>
+                        </div>
+                        <div class="bus address-bus">
+                            <span class="bus-label">Address Bus</span>
+                            <div class="bus-lines">
+                                <span class="bus-bit" id="abus7">0</span>
+                                <span class="bus-bit" id="abus6">0</span>
+                                <span class="bus-bit" id="abus5">0</span>
+                                <span class="bus-bit" id="abus4">0</span>
+                                <span class="bus-bit" id="abus3">0</span>
+                                <span class="bus-bit" id="abus2">0</span>
+                                <span class="bus-bit" id="abus1">0</span>
+                                <span class="bus-bit" id="abus0">0</span>
+                            </div>
+                            <span class="bus-hex" id="abusHex">0x00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Instruction Display -->
+            <div class="instruction-display" id="instructionDisplay">
+                <div class="instr-label">Current Instruction</div>
+                <div class="instr-detail">
+                    <span class="instr-addr" id="instrAddr">0x00</span>
+                    <span class="instr-opcode" id="instrOpcode">—</span>
+                    <span class="instr-mnemonic" id="instrMnemonic">No instruction</span>
+                </div>
+                <div class="instr-description" id="instrDescription">Load a program and press Run or Step to begin execution.</div>
+            </div>
+        </section>
+
+        <!-- ──── RIGHT PANEL: MEMORY + OUTPUT ──── -->
+        <section class="panel panel-right" id="panelRight">
+            <!-- Tabs -->
+            <div class="right-tabs">
+                <button class="tab-btn active" data-tab="memory" id="tabMemory">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="2" y1="8" x2="22" y2="8"/><line x1="8" y1="2" x2="8" y2="22"/></svg>
+                    Memory
+                </button>
+                <button class="tab-btn" data-tab="output" id="tabOutput">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    Output
+                </button>
+                <button class="tab-btn" data-tab="stack" id="tabStack">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/></svg>
+                    Stack
+                </button>
+                <button class="tab-btn" data-tab="instructions" id="tabInstructions">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    ISA Ref
+                </button>
+            </div>
+
+            <!-- Memory Tab -->
+            <div class="tab-content active" id="contentMemory">
+                <div class="memory-controls">
+                    <div class="memory-search">
+                        <input type="text" id="memorySearch" placeholder="Go to address (hex)..." maxlength="4">
+                        <button class="btn-icon" id="btnMemGo" title="Jump to address">Go</button>
+                    </div>
+                    <div class="memory-format">
+                        <button class="mem-fmt-btn active" data-format="hex" id="fmtHex">HEX</button>
+                        <button class="mem-fmt-btn" data-format="dec" id="fmtDec">DEC</button>
+                        <button class="mem-fmt-btn" data-format="bin" id="fmtBin">BIN</button>
+                    </div>
+                </div>
+                <div class="memory-grid-header">
+                    <span class="mem-addr-header">Addr</span>
+                    <span>+0</span><span>+1</span><span>+2</span><span>+3</span>
+                    <span>+4</span><span>+5</span><span>+6</span><span>+7</span>
+                    <span>+8</span><span>+9</span><span>+A</span><span>+B</span>
+                    <span>+C</span><span>+D</span><span>+E</span><span>+F</span>
+                </div>
+                <div class="memory-grid" id="memoryGrid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Output Tab -->
+            <div class="tab-content" id="contentOutput">
+                <div class="output-console" id="outputConsole">
+                    <div class="console-welcome">
+                        <span class="console-prefix">▸</span> 8-Bit ISA Simulator initialized.
+                    </div>
+                </div>
+                <div class="output-footer">
+                    <button class="btn-icon" id="btnClearOutput" title="Clear output">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stack Tab -->
+            <div class="tab-content" id="contentStack">
+                <div class="stack-view" id="stackView">
+                    <div class="stack-empty">Stack is empty</div>
+                </div>
+            </div>
+
+            <!-- ISA Reference Tab -->
+            <div class="tab-content" id="contentInstructions">
+                <div class="isa-reference" id="isaReference">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ═══════════ SAMPLE PROGRAM MODAL ═══════════ -->
+    <div class="modal-overlay" id="sampleModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Sample Programs</h2>
+                <button class="btn-icon modal-close" id="btnCloseSampleModal" aria-label="Close sample programs">✕</button>
+            </div>
+            <div class="modal-body" id="sampleList">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ TOAST CONTAINER ═══════════ -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ═══════════ SCRIPTS ═══════════ -->
+    <script src="cpu.js"></script>
+    <script src="assembler.js"></script>
+    <script src="ui.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
